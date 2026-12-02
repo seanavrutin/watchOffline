@@ -14,6 +14,8 @@ router.get('/', async (req, res) => {
   try {
 
     title = title.replace("'","");
+    // apibay treats " -word" as an exclusion, so strip punctuation for the torrent query
+    const searchTitle = title.replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     let imdbIdFilter = null;
     const isSeries = season ? true : false;
     const isFullSeason = season && !episode;
@@ -26,8 +28,8 @@ router.get('/', async (req, res) => {
     if (isFullSeason) {
       const paddedSeason = season.padStart(2, '0');
       const queries = [
-        `${title} s${paddedSeason}`,
-        `${title} season ${parseInt(season, 10)}`,
+        `${searchTitle} s${paddedSeason}`,
+        `${searchTitle} season ${parseInt(season, 10)}`,
       ];
 
       const epPattern = /s\d{2}e\d{2}/i;
@@ -72,8 +74,8 @@ router.get('/', async (req, res) => {
     }
 
     const query = season && episode
-      ? `${title} s${season.padStart(2, '0')}e${episode.padStart(2, '0')}`
-      : title;
+      ? `${searchTitle} s${season.padStart(2, '0')}e${episode.padStart(2, '0')}`
+      : searchTitle;
 
     let torrents = await Apibay.search(query);
     let allSubs = [];
