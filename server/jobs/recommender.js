@@ -1,5 +1,5 @@
 const cron = require('node-cron');
-const { runRecommendations, getLastRunAt } = require('../services/recommender');
+const { runRecommendations, staleReason } = require('../services/recommender');
 
 const STALE_AFTER_MS = 20 * 60 * 60 * 1000;
 const BOOT_DELAY_MS = 60 * 1000;
@@ -11,13 +11,14 @@ cron.schedule('0 6 * * *', () => {
 });
 console.log('[recommender] Scheduled daily run at 06:00');
 
-// After a deploy or restart, build the list if there is none or it is stale.
-// Read-only (no downloads, no email), so safe to run on boot.
+// After a deploy or restart, build the list if there is none, it is stale, or
+// it was built with different criteria. Read-only (no downloads, no email),
+// so safe to run on boot.
 setTimeout(async () => {
   try {
-    const lastRunAt = await getLastRunAt();
-    if (!lastRunAt || Date.now() - new Date(lastRunAt).getTime() > STALE_AFTER_MS) {
-      console.log(`[recommender] List is ${lastRunAt ? 'stale' : 'missing'}, running now`);
+    const reason = await staleReason(STALE_AFTER_MS);
+    if (reason) {
+      console.log(`[recommender] List is ${reason}, running now`);
       runRecommendations();
     }
   } catch (err) {

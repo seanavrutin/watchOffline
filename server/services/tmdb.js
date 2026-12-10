@@ -34,14 +34,18 @@ async function getSeasonDetails(tmdbId, seasonNumber) {
   }
 }
 
-// Movies released digitally (4) or on disc (5) in [fromDate, toDate] with a
-// rating floor. Throws on failure so the caller can log which page broke.
-async function discoverMovies({ fromDate, toDate, minRating, minVotes, page = 1 }) {
+// Movies first released (anywhere, any type) in [releasedFrom, releasedTo]
+// that already have a digital (4) or disc (5) release by releasedTo.
+// primary_release_date is the movie's original release. release_date matches
+// a release of ANY type in ANY country, so filtering on it alone also matches
+// old films that got a new 4K disc or a digital release somewhere recently.
+async function discoverMovies({ releasedFrom, releasedTo, minRating, minVotes, page = 1 }) {
   const res = await axios.get('https://api.themoviedb.org/3/discover/movie', {
     params: {
       api_key: TMDB_API_KEY,
-      'release_date.gte': fromDate,
-      'release_date.lte': toDate,
+      'primary_release_date.gte': releasedFrom,
+      'primary_release_date.lte': releasedTo,
+      'release_date.lte': releasedTo,
       with_release_type: '4|5',
       'vote_average.gte': minRating,
       'vote_count.gte': minVotes,

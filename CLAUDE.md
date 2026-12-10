@@ -66,8 +66,11 @@ docker logs --since 7d -t watchoffline-server-1 2>&1 | grep '\[episodeChecker\]'
   `Checking:` / `Missing: … — attempting download` → `Finished. Results: N`, then a
   `[mailer] Report sent` email. `qBittorrent unavailable` aborts the run.
 - Recommendations (`[recommender]`, `services/recommender.js`): daily at 06:00
-  UTC, and ~60s after boot if the stored list is missing or older than 20h.
-  TMDb discover (digital/disc release in the last 120 days, rating ≥ 7.0,
+  UTC, and ~60s after boot if the stored list is missing, older than 20h, or
+  built with different criteria (`CRITERIA` in the service — bump it when the
+  selection rules change). TMDb discover (original release in the last 365
+  days via `primary_release_date` — not `release_date`, which also matches old
+  films' new disc/digital releases — already out on digital/disc, rating ≥ 7.0,
   ≥ 300 votes) → apibay torrents that are 1080p/4K WEB/BluRay, from a
   `vip`/`trusted` uploader, ≥ 10 seeders → subtitles via OpenSubtitles + Ktuvit
   (Hebrew is a ranking bonus, not required). Skips movies already in

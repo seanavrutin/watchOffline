@@ -14,7 +14,7 @@ const RESULTS_DOC = db.collection('recommendations').doc('latest');
 const DISMISSED_COLLECTION = 'dismissedMovies';
 
 // Candidate selection (TMDb)
-const WINDOW_DAYS = 120;        // digital/disc release within this many days
+const MAX_AGE_DAYS = 365;       // original release within this many days
 const MIN_RATING = 7.0;
 const MIN_VOTES = 300;
 const DISCOVER_PAGES = 2;       // 20 movies per page
@@ -27,6 +27,10 @@ const MIN_SIZE_MB = 700;
 const MAX_SIZE_MB = { 1080: 20000, 2160: 40000 };
 const MAX_VERSIONS = 3;         // torrents kept per movie
 const HEBREW_BONUS = 0.3;       // added to the rating when ranking movies
+
+// Stored with the list. When it differs from the stored one, the boot check
+// rebuilds the list instead of waiting for the next daily run.
+const CRITERIA = `v2 age=${MAX_AGE_DAYS} rating=${MIN_RATING} votes=${MIN_VOTES}`;
 
 const BAD_SOURCE = /\b(cam|hdcam|camrip|ts|hdts|telesync|pdvd|tc|hdtc|telecine|scr|screener|dvdscr|r5|hc|hcsub|korsub)\b/i;
 
@@ -197,18 +201,30 @@ async function evaluateMovie(movie, ownedTorrents) {
 
 async function getCandidates() {
   const toDate = new Date();
-  const fromDate = new Date(toDate.getTime() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const releasedFrom = isoDate(new Date(toDate.getTime() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000));
   const byId = new Map();
+  let tooOld = 0;
   for (let page = 1; page <= DISCOVER_PAGES; page++) {
     const data = await discoverMovies({
-      fromDate: isoDate(fromDate),
-      toDate: isoDate(toDate),
+      releasedFrom,
+      releasedTo: isoDate(toDate),
       minRating: MIN_RATING,
       minVotes: MIN_VOTES,
       page,
     });
-    for (const m of data.results || []) byId.set(m.id, m);
+    for (const m of data.results || []) {
+      // release_date in discover results is the original release. Check it
+      // here too, so an old film can't slip in if TMDb ignores the filter.
+      if (!m.release_date || m.release_date < releasedFrom) {
+        tooOld++;
+        continue;
+      }
+      byId.set(m.id, m);
+    }
     if (page >= (data.total_pages || 1)) break;
+  }
+  if (tooOld > 0) {
+    console.log(`[recommender] Dropped ${tooOld} TMDb results released before ${releasedFrom}`);
   }
   return [...byId.values()];
 }
@@ -259,6 +275,7 @@ async function runRecommendations() {
     // JSON round-trip drops undefined fields, which Firestore rejects.
     await RESULTS_DOC.set(JSON.parse(JSON.stringify({
       generatedAt: new Date().toISOString(),
+      criteria: CRITERIA,
       candidates: candidates.length,
       movies,
     })));
@@ -290,11 +307,16 @@ async function dismissMovie(tmdbId, title) {
   });
 }
 
-async function getLastRunAt() {
+// Why the stored list needs rebuilding, or null if it is current.
+async function staleReason(maxAgeMs) {
   const doc = await RESULTS_DOC.get();
-  return doc.exists ? doc.data().generatedAt || null : null;
+  if (!doc.exists || !doc.data().generatedAt) return 'missing';
+  const { generatedAt, criteria } = doc.data();
+  if (criteria !== CRITERIA) return 'built with old criteria';
+  if (Date.now() - new Date(generatedAt).getTime() > maxAgeMs) return 'stale';
+  return null;
 }
 
 const isRunning = () => running;
 
-module.exports = { runRecommendations, getRecommendations, dismissMovie, getLastRunAt, isRunning };
+module.exports = { runRecommendations, getRecommendations, dismissMovie, staleReason, isRunning };
