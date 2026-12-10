@@ -3,7 +3,8 @@ import {
   Box, Typography, Button, CircularProgress, Snackbar, Alert,
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import RecommendationCard from '../components/RecommendationCard';
+import RecommendationTile from '../components/RecommendationTile';
+import RecommendationDialog from '../components/RecommendationDialog';
 import {
   getRecommendations, refreshRecommendations, dismissRecommendation, saveTorrentToDropzone,
 } from '../services/api';
@@ -21,6 +22,8 @@ function Recommendations() {
   const [data, setData] = useState({ movies: [], generatedAt: null, running: false });
   const [loading, setLoading] = useState(true);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+  const [openId, setOpenId] = useState(null);
+  const [downloaded, setDownloaded] = useState(() => new Set());
 
   const notify = (message, severity = 'success') => setSnackbar({ open: true, message, severity });
 
@@ -68,6 +71,7 @@ function Recommendations() {
       notify(subCount > 0
         ? `Added ${movie.title} + saved ${subCount} subtitle${subCount > 1 ? 's' : ''}`
         : `Added ${movie.title} to qBittorrent`);
+      setDownloaded(prev => new Set(prev).add(movie.tmdbId));
       return true;
     } catch (err) {
       notify(`Failed to add ${movie.title}`, 'error');
@@ -78,12 +82,15 @@ function Recommendations() {
   const handleDismiss = async (movie) => {
     try {
       await dismissRecommendation(movie.tmdbId, movie.title);
+      setOpenId(null);
       setData(prev => ({ ...prev, movies: prev.movies.filter(m => m.tmdbId !== movie.tmdbId) }));
       notify(`"${movie.title}" hidden`, 'info');
     } catch (err) {
       notify(err.response?.data?.error || 'Failed to hide movie', 'error');
     }
   };
+
+  const openMovie = data.movies.find(m => m.tmdbId === openId) || null;
 
   return (
     <Box>
@@ -125,18 +132,36 @@ function Recommendations() {
           </Typography>
         </Box>
       ) : (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', xl: '1fr 1fr' }, gap: 2 }}>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: 'repeat(2, minmax(0, 1fr))',
+              sm: 'repeat(auto-fill, minmax(170px, 1fr))',
+            },
+            gap: { xs: 1.5, sm: 2.5 },
+          }}
+        >
           {data.movies.map((movie) => (
-            <RecommendationCard
+            <RecommendationTile
               key={movie.tmdbId}
               movie={movie}
-              canDismiss={isPermitted}
-              onDownload={handleDownload}
-              onDismiss={handleDismiss}
+              downloaded={downloaded.has(movie.tmdbId)}
+              onClick={() => setOpenId(movie.tmdbId)}
             />
           ))}
         </Box>
       )}
+
+      <RecommendationDialog
+        open={openMovie !== null}
+        movie={openMovie}
+        downloaded={openMovie ? downloaded.has(openMovie.tmdbId) : false}
+        canDismiss={isPermitted}
+        onClose={() => setOpenId(null)}
+        onDownload={handleDownload}
+        onDismiss={handleDismiss}
+      />
 
       <Snackbar
         open={snackbar.open}
