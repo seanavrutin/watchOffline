@@ -8,10 +8,10 @@ serves. It also tracks TV seasons and auto-downloads new episodes daily.
 
 - `server/` — **the live backend.** Plain CommonJS JavaScript, Express 5,
   Node 18 (`node:18-alpine`). `index.js` mounts the routes and, once listening,
-  loads `jobs/episodeChecker.js` (cron). `routes/` → `services/` (`tmdb`,
+  loads `jobs/episodeChecker.js` and `jobs/recommender.js` (cron). `routes/` → `services/` (`tmdb`,
   `apibay` torrent search, `openSubtitles`, `ktuvit`, `qbittorrent`,
-  `downloader`, `mailer`); `utils/matchSubtitles.js` scores subtitle ↔ release
-  matches. Firestore via `firebase-admin` (named database `watch-offline`).
+  `downloader`, `mailer`, `recommender`); `utils/matchSubtitles.js` scores
+  subtitle ↔ release matches. Firestore via `firebase-admin` (named database `watch-offline`).
 - `client/` — CRA React PWA, Firebase Auth (Google sign-in). All HTTP in
   `src/services/api.js`, base URL from `REACT_APP_API_BASE_URL`; sends the
   Firebase ID token as `Authorization: Bearer`. Not deployed with the server.
@@ -26,6 +26,8 @@ serves. It also tracks TV seasons and auto-downloads new episodes daily.
 | `GET /api/dropzone/torrents`, `DELETE /api/dropzone/torrent/:hash`, `POST /api/dropzone/torrent` | – | qBittorrent list / delete / add (+ subs) |
 | `GET /api/shows`, `/api/shows/:tmdbId`, `/:tmdbId/status` | – | tracked shows |
 | `POST/PUT/DELETE /api/shows…`, `POST /api/shows/check-all` | ✔ | manage tracked shows, trigger the checker |
+| `GET /api/recommendations` | – | stored list of recommended movies (minus dismissed) |
+| `POST /api/recommendations/refresh`, `/:tmdbId/dismiss` | ✔ | rebuild the list now (202, runs in background) / hide a movie |
 
 `requireAuth` (`middleware/auth.js`) verifies the Firebase ID token and allows
 only emails whose local part is in `PERMITTED_USERS`.
@@ -63,6 +65,16 @@ docker logs --since 7d -t watchoffline-server-1 2>&1 | grep '\[episodeChecker\]'
   10:00/09:00 Israel time. A run is `Starting daily episode check...` → per show
   `Checking:` / `Missing: … — attempting download` → `Finished. Results: N`, then a
   `[mailer] Report sent` email. `qBittorrent unavailable` aborts the run.
+- Recommendations (`[recommender]`, `services/recommender.js`): daily at 06:00
+  UTC, and ~60s after boot if the stored list is missing or older than 20h.
+  TMDb discover (digital/disc release in the last 120 days, rating ≥ 7.0,
+  ≥ 300 votes) → apibay torrents that are 1080p/4K WEB/BluRay, from a
+  `vip`/`trusted` uploader, ≥ 10 seeders → subtitles via OpenSubtitles + Ktuvit
+  (Hebrew is a ranking bonus, not required). Skips movies already in
+  qBittorrent. Per movie: `Recommend …` or `Skip … : <reason>`; ends with
+  `Finished. N of M candidates recommended`. Read-only: never downloads.
+  Firestore: `recommendations/latest` (the list), `dismissedMovies/{tmdbId}`.
+  Tunables are the constants at the top of the service.
 - Most failures are upstream: TMDb, apibay, OpenSubtitles (API key/quota),
   Ktuvit (scraped, cookie-based — breaks when the site changes), qBittorrent
   login. Check which service logged before blaming the route.

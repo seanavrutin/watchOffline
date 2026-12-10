@@ -34,4 +34,23 @@ async function getSeasonDetails(tmdbId, seasonNumber) {
   }
 }
 
-module.exports = { getImdbIdFromTmdbId, getTvInfo, getSeasonDetails };
+// Movies released digitally (4) or on disc (5) in [fromDate, toDate] with a
+// rating floor. Throws on failure so the caller can log which page broke.
+async function discoverMovies({ fromDate, toDate, minRating, minVotes, page = 1 }) {
+  const res = await axios.get('https://api.themoviedb.org/3/discover/movie', {
+    params: {
+      api_key: TMDB_API_KEY,
+      'release_date.gte': fromDate,
+      'release_date.lte': toDate,
+      with_release_type: '4|5',
+      'vote_average.gte': minRating,
+      'vote_count.gte': minVotes,
+      include_adult: false,
+      sort_by: 'popularity.desc',
+      page,
+    },
+  });
+  return res.data;
+}
+
+module.exports = { getImdbIdFromTmdbId, getTvInfo, getSeasonDetails, discoverMovies };

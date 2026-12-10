@@ -188,3 +188,20 @@ export const triggerEpisodeCheck = async () => {
   return res.data;
 };
 
+
+export const getRecommendations = async () => {
+  const res = await axios.get(`${API_BASE_URL}/recommendations`);
+  return res.data;
+};
+
+export const refreshRecommendations = async () => {
+  const headers = await getAuthHeaders();
+  const res = await axios.post(`${API_BASE_URL}/recommendations/refresh`, {}, { headers });
+  return res.data;
+};
+
+export const dismissRecommendation = async (tmdbId, title) => {
+  const headers = await getAuthHeaders();
+  const res = await axios.post(`${API_BASE_URL}/recommendations/${tmdbId}/dismiss`, { title }, { headers });
+  return res.data;
+};

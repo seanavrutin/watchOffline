@@ -8,6 +8,7 @@ import { useTheme } from '@mui/material/styles';
 import SearchIcon from '@mui/icons-material/Search';
 import VideoLibraryIcon from '@mui/icons-material/VideoLibrary';
 import DownloadingIcon from '@mui/icons-material/Downloading';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import MenuIcon from '@mui/icons-material/Menu';
 import LogoutIcon from '@mui/icons-material/Logout';
@@ -37,6 +38,7 @@ function Sidebar({ currentPage, onNavigate, mobileOpen, onMobileToggle, saveOnSe
     { id: 'main', label: 'Search', icon: <SearchIcon /> },
     ...(isPermitted ? [
       { id: 'shows', label: 'Saved Shows', icon: <VideoLibraryIcon /> },
+      { id: 'recommended', label: 'Recommended', icon: <AutoAwesomeIcon /> },
       { id: 'qbittorrent', label: 'qBittorrent', icon: <DownloadingIcon /> },
     ] : []),
   ];

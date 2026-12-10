@@ -5,6 +5,7 @@ import Sidebar, { DRAWER_WIDTH } from './components/Sidebar';
 import Main from './pages/Main';
 import SavedShows from './pages/SavedShows';
 import QBittorrent from './pages/QBittorrent';
+import Recommendations from './pages/Recommendations';
 import Background from './components/Background';
 import { useAuth } from './contexts/AuthContext';
 
@@ -75,6 +76,12 @@ function App() {
           {currentPage === 'shows' && (
             <Box width="100%" maxWidth="md">
               <SavedShows />
+            </Box>
+          )}
+
+          {currentPage === 'recommended' && (
+            <Box width="100%">
+              <Recommendations />
             </Box>
           )}
 
