@@ -11,6 +11,8 @@ class Apibay {
       seeders: i.seeders,
       leechers: i.leechers,
       imdb: i.imdb,
+      status: i.status,
+      added: i.added,
       magnetLink: `magnet:?xt=urn:btih:${i.info_hash}&dn=${encodeURIComponent(i.name)}`
     }));
   }
