@@ -63,23 +63,24 @@ function formatDateTime(unixSeconds) {
 // qBittorrent 4 uses paused*, 5 uses stopped*.
 const isPaused = (t) => /^(paused|stopped)/.test(t.state);
 
+// The progress decides first: anything fully downloaded is "Completed", whatever
+// qBittorrent is doing with it now (queued for a seeding slot, stalled, stopped).
 function statusOf(t) {
   const s = t.state;
   if (['error', 'missingFiles'].includes(s)) return { label: s === 'error' ? 'Error' : 'Files missing', color: '#d32f2f', filter: 'error' };
-  if (isPaused(t)) {
-    return t.progress >= 1
-      ? { label: 'Completed', color: '#43a047', filter: 'done' }
-      : { label: 'Paused', color: '#f57c00', filter: 'paused' };
+  if (s === 'moving') return { label: 'Moving', color: '#757575', filter: t.progress >= 1 ? 'done' : 'active' };
+  if (t.progress >= 1) {
+    if (/^checking/.test(s)) return { label: 'Checking', color: '#757575', filter: 'done' };
+    if (['uploading', 'forcedUP'].includes(s) && t.upspeed > 0) return { label: 'Seeding', color: '#43a047', filter: 'done' };
+    return { label: 'Completed', color: '#43a047', filter: 'done' };
   }
-  if (['uploading', 'forcedUP'].includes(s)) return { label: 'Seeding', color: '#43a047', filter: 'done' };
-  if (s === 'stalledUP') return { label: 'Completed', color: '#43a047', filter: 'done' };
+  if (isPaused(t)) return { label: 'Paused', color: '#f57c00', filter: 'paused' };
   if (['downloading', 'forcedDL'].includes(s)) return { label: 'Downloading', color: '#1e88e5', filter: 'active' };
   if (['metaDL', 'forcedMetaDL'].includes(s)) return { label: 'Fetching metadata', color: '#1e88e5', filter: 'active' };
   if (s === 'stalledDL') return { label: 'Stalled', color: '#8d6e63', filter: 'active' };
-  if (/^queued/.test(s)) return { label: 'Queued', color: '#757575', filter: t.progress >= 1 ? 'done' : 'active' };
-  if (/^checking/.test(s)) return { label: 'Checking', color: '#757575', filter: t.progress >= 1 ? 'done' : 'active' };
-  if (s === 'moving') return { label: 'Moving', color: '#757575', filter: 'active' };
-  return { label: s, color: '#757575', filter: t.progress >= 1 ? 'done' : 'active' };
+  if (/^queued/.test(s)) return { label: 'Queued', color: '#757575', filter: 'active' };
+  if (/^checking/.test(s)) return { label: 'Checking', color: '#757575', filter: 'active' };
+  return { label: s, color: '#757575', filter: 'active' };
 }
 
 const STATUS_FILTERS = [
@@ -256,7 +257,9 @@ function TorrentRow({ item, nested, busy, onDelete, onTogglePause, onOpenShow })
           <Box sx={{ display: 'flex', alignItems: 'center', columnGap: 1.5, rowGap: 0.25, mt: 0.5, flexWrap: 'wrap' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
               <Box sx={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: status.color }} />
-              <Typography variant="caption" sx={{ color: status.color, fontWeight: 600 }}>{status.label}</Typography>
+              <Typography variant="caption" sx={{ color: status.color, fontWeight: 600 }}>
+                {status.label}{status.label === 'Completed' && t.completedOn ? ` ${formatAgo(t.completedOn)}` : ''}
+              </Typography>
             </Box>
             <Meta>{formatSize(t.size)}</Meta>
             {t.dlspeed > 0 && <Meta>↓ {formatSize(t.dlspeed)}/s</Meta>}
