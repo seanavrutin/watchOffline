@@ -15,8 +15,9 @@ import MovieIcon from '@mui/icons-material/Movie';
 import TvIcon from '@mui/icons-material/Tv';
 import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
 import ClearIcon from '@mui/icons-material/Clear';
+import StorageIcon from '@mui/icons-material/Storage';
 import {
-  deleteDropzoneTorrent, setDropzoneTorrentPaused, getShows, getRecommendations,
+  deleteDropzoneTorrent, setDropzoneTorrentPaused, getShows, getRecommendations, getDropzoneDisk,
 } from '../services/api';
 import useTorrents from '../hooks/useTorrents';
 import { matchTorrents, parseRelease, episodeKey, words } from '../utils/library';
@@ -367,6 +368,43 @@ function ShowGroup({ group, busy, onDelete, onTogglePause, onOpenShow }) {
   );
 }
 
+// Free space on the media disk; the bar fills with what is used.
+function DiskSpace({ disk }) {
+  if (!disk) return null;
+  const { free, total } = disk;
+  const usedPct = total ? Math.min(100, Math.max(0, ((total - free) / total) * 100)) : null;
+  const freePct = total ? (free / total) * 100 : null;
+  let color = ACCENT;
+  if (freePct != null && freePct < 10) color = '#d32f2f';
+  else if (freePct != null && freePct < 20) color = '#f57c00';
+
+  return (
+    <Box sx={{ ...cardSx, px: 1.5, py: 1, mb: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <StorageIcon sx={{ fontSize: 18, color }} />
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          {formatSize(free)} free
+        </Typography>
+        {total && (
+          <Typography variant="body2" color="text.secondary">
+            of {formatSize(total)}
+          </Typography>
+        )}
+      </Box>
+      {usedPct != null && (
+        <LinearProgress
+          variant="determinate"
+          value={usedPct}
+          sx={{
+            mt: 0.75, height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.08)',
+            '& .MuiLinearProgress-bar': { backgroundColor: color, borderRadius: 3 },
+          }}
+        />
+      )}
+    </Box>
+  );
+}
+
 function FilterChip({ label, count, icon, selected, onClick }) {
   return (
     <Chip
@@ -399,8 +437,19 @@ function QBittorrent({ onOpenShow }) {
   const [sort, setSort] = useState(loadSort);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+  const [disk, setDisk] = useState(null);
 
   const notify = (message, severity = 'success') => setSnackbar({ open: true, message, severity });
+
+  // Disk space changes slowly: once a minute is plenty.
+  useEffect(() => {
+    const load = () => getDropzoneDisk().then(setDisk).catch(() => {});
+    load();
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') load();
+    }, 60000);
+    return () => clearInterval(id);
+  }, []);
 
   // Saved shows and recommendations, to put names and posters on torrents.
   useEffect(() => {
@@ -495,6 +544,8 @@ function QBittorrent({ onOpenShow }) {
     try {
       await deleteDropzoneTorrent(item.t.hash);
       setTorrents(prev => prev.filter(t => t.hash !== item.t.hash));
+      // qBittorrent removes the files in the background; check space once they're gone.
+      setTimeout(() => getDropzoneDisk().then(setDisk).catch(() => {}), 3000);
       notify(`Deleted ${item.title}${item.episodeLabel ? ` ${item.episodeLabel}` : ''}`);
     } catch {
       notify('Failed to delete torrent', 'error');
@@ -534,11 +585,13 @@ function QBittorrent({ onOpenShow }) {
         )}
       </Box>
       {torrents.length > 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
           {torrents.length} torrent{torrents.length === 1 ? '' : 's'} · {formatSize(totals.size)}
           {counts.active > 0 && ` · ${counts.active} downloading`}
         </Typography>
       )}
+
+      <DiskSpace disk={disk} />
 
       {error && !loading && (
         <Alert severity="warning" sx={{ mb: 2 }}>

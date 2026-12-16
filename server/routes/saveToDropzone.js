@@ -114,6 +114,28 @@ router.get('/torrents', async (req, res) => {
   }
 });
 
+// Disk space of the media folder. statfs gives free and total; if it's not
+// available (Node < 18.15) or fails, ask qBittorrent for the free space only.
+router.get('/disk', async (req, res) => {
+  try {
+    if (typeof fs.promises.statfs === 'function') {
+      try {
+        const st = await fs.promises.statfs(DROPZONE_PATH);
+        return res.json({ free: st.bavail * st.bsize, total: st.blocks * st.bsize });
+      } catch (e) {
+        console.error('statfs on dropzone failed:', e.message);
+      }
+    }
+    const cookie = await qbt.login();
+    const free = await qbt.getFreeSpace(cookie);
+    if (free == null) return res.status(502).json({ error: 'Free space unknown' });
+    res.json({ free, total: null });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Failed to get disk space' });
+  }
+});
+
 router.delete('/torrent/:hash', async (req, res) => {
   try {
     const { hash } = req.params;
