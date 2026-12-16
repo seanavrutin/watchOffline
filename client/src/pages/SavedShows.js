@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Box, Typography, Button, CircularProgress,
   Dialog, DialogTitle, DialogActions, DialogContent, DialogContentText,
@@ -10,8 +10,10 @@ import ShowDetail from '../components/ShowDetail';
 import AddShowDialog from '../components/AddShowDialog';
 import { getShows, removeShow } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import useTorrents from '../hooks/useTorrents';
+import { summarizeShows } from '../utils/library';
 
-function SavedShows() {
+function SavedShows({ focusShowId = null, onFocusHandled }) {
   const { isPermitted } = useAuth();
   const [shows, setShows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,6 +21,9 @@ function SavedShows() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+  const { torrents, loading: torrentsLoading, error: torrentsError } = useTorrents(15000);
+
+  const library = useMemo(() => summarizeShows(torrents, shows), [torrents, shows]);
 
   const fetchShows = useCallback(async () => {
     try {
@@ -34,6 +39,14 @@ function SavedShows() {
   useEffect(() => {
     fetchShows();
   }, [fetchShows]);
+
+  // Opened from another page (e.g. a torrent's show link): go straight to it.
+  useEffect(() => {
+    if (focusShowId == null || loading) return;
+    const show = shows.find(s => String(s.tmdbId) === String(focusShowId));
+    if (show) setSelectedShow(show);
+    onFocusHandled?.();
+  }, [focusShowId, loading, shows, onFocusHandled]);
 
   const handleShowAdded = (newShow) => {
     setShows(prev => [newShow, ...prev]);
@@ -103,6 +116,7 @@ function SavedShows() {
             <ShowCard
               key={show.tmdbId}
               show={show}
+              library={torrentsLoading || torrentsError ? undefined : (library.get(String(show.tmdbId)) || null)}
               onClick={() => setSelectedShow(show)}
               onDelete={(s) => setDeleteTarget(s)}
               canDelete={isPermitted}

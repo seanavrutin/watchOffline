@@ -3,6 +3,7 @@ import TitleAutocomplete from '../components/TitleAutocomplete';
 import DotsLoader from '../components/DotsLoader';
 import ResultsList from '../components/ResultsList';
 import SubtitlesList from '../components/SubtitlesList';
+import QuickNav from '../components/QuickNav';
 import {
   Box, TextField, Button, useMediaQuery, Autocomplete,
   Snackbar, Alert, Typography,
@@ -13,7 +14,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { searchTorrentsAndSubs } from '../services/api';
 import CheckIcon from '@mui/icons-material/Check';
 
-function MainTab({ dropzoneActive = false }) {
+function MainTab({ dropzoneActive = false, onNavigate = null }) {
   const [title, setTitle] = useState('');
   const [isSeries, setIsSeries] = useState(false);
   const [season, setSeason] = useState('');
@@ -206,11 +207,16 @@ function MainTab({ dropzoneActive = false }) {
         </>
       )}
       {allTorrents.length === 0 && !loadingResults && (
-        <img
-          src="./logo.png"
-          alt="WatchOffline Logo"
-          style={{ width: 350, opacity: 0.7 }}
-        />
+        // undefined while sign-in is still resolving: show neither.
+        onNavigate ? (
+          <QuickNav onNavigate={onNavigate} />
+        ) : onNavigate === null && (
+          <img
+            src="./logo.png"
+            alt="WatchOffline Logo"
+            style={{ width: 350, opacity: 0.7 }}
+          />
+        )
       )}
 
       <Snackbar

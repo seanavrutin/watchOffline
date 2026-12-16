@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Box, Typography, Button, CircularProgress, Snackbar, Alert,
 } from '@mui/material';
@@ -9,6 +9,8 @@ import {
   getRecommendations, refreshRecommendations, dismissRecommendation, saveTorrentToDropzone,
 } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import useTorrents from '../hooks/useTorrents';
+import { movieLibraryStatus } from '../utils/library';
 
 const POLL_MS = 10000;
 
@@ -23,7 +25,9 @@ function Recommendations() {
   const [loading, setLoading] = useState(true);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [openId, setOpenId] = useState(null);
-  const [downloaded, setDownloaded] = useState(() => new Set());
+  // Sent from this page but not yet seen in qBittorrent's list.
+  const [sent, setSent] = useState(() => new Set());
+  const { torrents, refresh: refreshTorrents } = useTorrents(15000);
 
   const notify = (message, severity = 'success') => setSnackbar({ open: true, message, severity });
 
@@ -71,7 +75,8 @@ function Recommendations() {
       notify(subCount > 0
         ? `Added ${movie.title} + saved ${subCount} subtitle${subCount > 1 ? 's' : ''}`
         : `Added ${movie.title} to qBittorrent`);
-      setDownloaded(prev => new Set(prev).add(movie.tmdbId));
+      setSent(prev => new Set(prev).add(movie.tmdbId));
+      refreshTorrents();
       return true;
     } catch (err) {
       notify(`Failed to add ${movie.title}`, 'error');
@@ -90,7 +95,42 @@ function Recommendations() {
     }
   };
 
+  // Each movie's state in qBittorrent; the ones already there go to their own section.
+  const statusById = useMemo(() => {
+    const map = new Map();
+    for (const m of data.movies) {
+      const st = movieLibraryStatus(m, torrents) || (sent.has(m.tmdbId) ? { status: 'downloading', progress: 0 } : null);
+      if (st) map.set(m.tmdbId, st);
+    }
+    return map;
+  }, [data.movies, torrents, sent]);
+
+  const toGet = data.movies.filter(m => !statusById.has(m.tmdbId));
+  const owned = data.movies.filter(m => statusById.has(m.tmdbId));
+
   const openMovie = data.movies.find(m => m.tmdbId === openId) || null;
+
+  const renderGrid = (movies) => (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: {
+          xs: 'repeat(2, minmax(0, 1fr))',
+          sm: 'repeat(auto-fill, minmax(170px, 1fr))',
+        },
+        gap: { xs: 1.5, sm: 2.5 },
+      }}
+    >
+      {movies.map((movie) => (
+        <RecommendationTile
+          key={movie.tmdbId}
+          movie={movie}
+          libraryStatus={statusById.get(movie.tmdbId) || null}
+          onClick={() => setOpenId(movie.tmdbId)}
+        />
+      ))}
+    </Box>
+  );
 
   return (
     <Box>
@@ -132,31 +172,27 @@ function Recommendations() {
           </Typography>
         </Box>
       ) : (
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: {
-              xs: 'repeat(2, minmax(0, 1fr))',
-              sm: 'repeat(auto-fill, minmax(170px, 1fr))',
-            },
-            gap: { xs: 1.5, sm: 2.5 },
-          }}
-        >
-          {data.movies.map((movie) => (
-            <RecommendationTile
-              key={movie.tmdbId}
-              movie={movie}
-              downloaded={downloaded.has(movie.tmdbId)}
-              onClick={() => setOpenId(movie.tmdbId)}
-            />
-          ))}
-        </Box>
+        <>
+          {toGet.length > 0 ? renderGrid(toGet) : (
+            <Typography color="text.secondary" sx={{ textAlign: 'center', my: 4 }}>
+              You already have every movie on the list.
+            </Typography>
+          )}
+          {owned.length > 0 && (
+            <Box sx={{ mt: 5 }}>
+              <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: 1, display: 'block', mb: 1 }}>
+                Already in qBittorrent · {owned.length}
+              </Typography>
+              {renderGrid(owned)}
+            </Box>
+          )}
+        </>
       )}
 
       <RecommendationDialog
         open={openMovie !== null}
         movie={openMovie}
-        downloaded={openMovie ? downloaded.has(openMovie.tmdbId) : false}
+        libraryStatus={openMovie ? statusById.get(openMovie.tmdbId) || null : null}
         canDismiss={isPermitted}
         onClose={() => setOpenId(null)}
         onDownload={handleDownload}
