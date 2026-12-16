@@ -72,7 +72,7 @@ function VersionRow({ version, selected, disabled, onSelect }) {
   );
 }
 
-function RecommendationDialog({ movie, open, downloaded, canDismiss, onClose, onDownload, onDismiss }) {
+function RecommendationDialog({ movie, open, libraryStatus, canDismiss, onClose, onDownload, onDismiss }) {
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const [selected, setSelected] = useState(0);
@@ -85,7 +85,12 @@ function RecommendationDialog({ movie, open, downloaded, canDismiss, onClose, on
 
   if (!movie) return null;
   const poster = largePoster(movie.posterPath);
-  const busy = loading || downloaded;
+  const inLibrary = !!libraryStatus;
+  const busy = loading || inLibrary;
+  let downloadLabel = 'Download';
+  if (loading) downloadLabel = 'Adding…';
+  else if (libraryStatus?.status === 'downloaded') downloadLabel = 'In your library';
+  else if (libraryStatus) downloadLabel = `Downloading · ${Math.floor(libraryStatus.progress * 100)}%`;
 
   const handleDownload = async () => {
     setLoading(true);
@@ -200,10 +205,10 @@ function RecommendationDialog({ movie, open, downloaded, canDismiss, onClose, on
               variant="contained"
               onClick={handleDownload}
               disabled={busy}
-              startIcon={loading ? <CircularProgress size={16} color="inherit" /> : downloaded ? <CheckIcon /> : <DownloadIcon />}
+              startIcon={loading ? <CircularProgress size={16} color="inherit" /> : inLibrary ? <CheckIcon /> : <DownloadIcon />}
               sx={{ backgroundColor: ACCENT, '&:hover': { backgroundColor: '#00796b' } }}
             >
-              {downloaded ? 'Sent to qBittorrent' : loading ? 'Adding…' : 'Download'}
+              {downloadLabel}
             </Button>
             {movie.imdbId && (
               <Button

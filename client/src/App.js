@@ -17,17 +17,29 @@ function App() {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
+  const [focusShowId, setFocusShowId] = useState(null);
+
+  // Search is the start page. The other pages are for permitted users only,
+  // so drop back to Search if the user signs out while on one of them.
   useEffect(() => {
-    if (!loading) {
-      setCurrentPage(isPermitted ? 'shows' : 'main');
-    }
+    if (!loading && !isPermitted) setCurrentPage('main');
   }, [isPermitted, loading]);
+
+  const navigate = (page) => {
+    setFocusShowId(null);
+    setCurrentPage(page);
+  };
+
+  const openShow = (tmdbId) => {
+    setFocusShowId(tmdbId);
+    setCurrentPage('shows');
+  };
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', overflowX: 'hidden' }}>
       <Sidebar
         currentPage={currentPage}
-        onNavigate={setCurrentPage}
+        onNavigate={navigate}
         mobileOpen={mobileOpen}
         onMobileToggle={() => setMobileOpen(!mobileOpen)}
         saveOnServer={saveOnServer}
@@ -42,6 +54,7 @@ function App() {
         component="main"
         sx={{
           flexGrow: 1,
+          minWidth: 0,
           ml: isMobile ? 0 : `${DRAWER_WIDTH}px`,
           transition: 'margin 0.2s',
         }}
@@ -68,14 +81,17 @@ function App() {
                 WatchOffline
               </Typography>
               <Box mt={4} width="100%">
-                <Main dropzoneActive={saveOnServer} />
+                <Main dropzoneActive={saveOnServer} onNavigate={loading ? undefined : isPermitted ? navigate : null} />
               </Box>
             </>
           )}
 
           {currentPage === 'shows' && (
             <Box width="100%" maxWidth="md">
-              <SavedShows />
+              <SavedShows
+                focusShowId={focusShowId}
+                onFocusHandled={() => setFocusShowId(null)}
+              />
             </Box>
           )}
 
@@ -87,7 +103,7 @@ function App() {
 
           {currentPage === 'qbittorrent' && (
             <Box width="100%" maxWidth="md">
-              <QBittorrent />
+              <QBittorrent onOpenShow={openShow} />
             </Box>
           )}
         </Container>

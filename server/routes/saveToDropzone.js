@@ -98,7 +98,14 @@ router.get('/torrents', async (req, res) => {
       progress: t.progress,
       state: t.state,
       dlspeed: t.dlspeed,
+      upspeed: t.upspeed,
       eta: t.eta,
+      category: t.category,
+      addedOn: t.added_on,              // unix seconds
+      completedOn: t.completion_on > 0 ? t.completion_on : null,
+      seeds: t.num_seeds,
+      peers: t.num_leechs,
+      ratio: t.ratio,
     }));
     res.json(torrents);
   } catch (e) {
@@ -118,6 +125,19 @@ router.delete('/torrent/:hash', async (req, res) => {
     res.status(500).json({ error: 'Failed to delete torrent' });
   }
 });
+
+for (const action of ['pause', 'resume']) {
+  router.post(`/torrent/:hash/${action}`, async (req, res) => {
+    try {
+      const cookie = await qbt.login();
+      await qbt.setPaused(cookie, req.params.hash, action === 'pause');
+      res.json({ success: true });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: `Failed to ${action} torrent` });
+    }
+  });
+}
 
 router.post('/torrent', async (req, res) => {
   try {

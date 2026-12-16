@@ -1,6 +1,7 @@
 import React from 'react';
-import { Card, CardActionArea, Box, Typography, Chip } from '@mui/material';
+import { Card, CardActionArea, Box, Typography, Chip, LinearProgress } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
+import DownloadingIcon from '@mui/icons-material/Downloading';
 
 const ACCENT = '#00897b';
 
@@ -12,14 +13,16 @@ const overlayChip = {
   backdropFilter: 'blur(4px)',
 };
 
-function RecommendationTile({ movie, downloaded, onClick }) {
+function RecommendationTile({ movie, libraryStatus, onClick }) {
+  const have = libraryStatus?.status === 'downloaded';
   return (
     <Card
       elevation={2}
       sx={{
         overflow: 'hidden',
-        transition: 'transform 0.15s, box-shadow 0.15s',
-        '&:hover': { transform: 'translateY(-3px)', boxShadow: 6 },
+        transition: 'transform 0.15s, box-shadow 0.15s, opacity 0.15s',
+        opacity: have ? 0.75 : 1,
+        '&:hover': { transform: 'translateY(-3px)', boxShadow: 6, opacity: 1 },
       }}
     >
       <CardActionArea onClick={onClick} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
@@ -45,12 +48,27 @@ function RecommendationTile({ movie, downloaded, onClick }) {
               sx={{ ...overlayChip, position: 'absolute', top: 8, right: 8, backgroundColor: ACCENT }}
             />
           )}
-          {downloaded && (
+          {libraryStatus && (
             <Chip
-              icon={<CheckIcon sx={{ color: '#fff !important', fontSize: 14 }} />}
-              label="Sent"
+              icon={have
+                ? <CheckIcon sx={{ color: '#fff !important', fontSize: 14 }} />
+                : <DownloadingIcon sx={{ color: '#fff !important', fontSize: 14 }} />}
+              label={have ? 'In library' : `${Math.floor(libraryStatus.progress * 100)}%`}
               size="small"
-              sx={{ ...overlayChip, position: 'absolute', bottom: 8, left: 8, backgroundColor: 'rgba(0,137,123,0.9)' }}
+              sx={{
+                ...overlayChip, position: 'absolute', bottom: 8, left: 8,
+                backgroundColor: have ? 'rgba(46,125,50,0.9)' : 'rgba(30,136,229,0.9)',
+              }}
+            />
+          )}
+          {libraryStatus && !have && (
+            <LinearProgress
+              variant="determinate"
+              value={Math.floor(libraryStatus.progress * 100)}
+              sx={{
+                position: 'absolute', left: 0, right: 0, bottom: 0, height: 4,
+                backgroundColor: 'rgba(0,0,0,0.35)', '& .MuiLinearProgress-bar': { backgroundColor: '#42a5f5' },
+              }}
             />
           )}
         </Box>

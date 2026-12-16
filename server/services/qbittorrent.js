@@ -74,6 +74,21 @@ async function deleteTorrent(cookie, hash, deleteFiles = true) {
   );
 }
 
+// qBittorrent 5 renamed pause/resume to stop/start; older versions answer 404
+// on the new names, so fall back to the old ones.
+async function setPaused(cookie, hash, paused) {
+  const { url } = getConfig();
+  const headers = { 'Content-Type': 'application/x-www-form-urlencoded', 'Cookie': cookie };
+  const body = `hashes=${hash}`;
+  const [current, legacy] = paused ? ['stop', 'pause'] : ['start', 'resume'];
+  try {
+    await axios.post(`${url}/api/v2/torrents/${current}`, body, { headers });
+  } catch (e) {
+    if (e.response?.status !== 404) throw e;
+    await axios.post(`${url}/api/v2/torrents/${legacy}`, body, { headers });
+  }
+}
+
 async function waitForFiles(cookie, hash, maxAttempts = 15, intervalMs = 2000) {
   for (let i = 0; i < maxAttempts; i++) {
     try {
@@ -116,6 +131,7 @@ module.exports = {
   getFiles,
   getTorrents,
   deleteTorrent,
+  setPaused,
   waitForFiles,
   findVideoFile,
   parseEpisodeFromName,

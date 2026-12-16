@@ -15,6 +15,9 @@ serves. It also tracks TV seasons and auto-downloads new episodes daily.
 - `client/` — CRA React PWA, Firebase Auth (Google sign-in). All HTTP in
   `src/services/api.js`, base URL from `REACT_APP_API_BASE_URL`; sends the
   Firebase ID token as `Authorization: Bearer`. Not deployed with the server.
+  `src/utils/library.js` links qBittorrent torrents to saved shows / recommended
+  movies by release name (and info hash), client-side; the Saved Shows,
+  Recommended and qBittorrent pages use it to show what is already downloaded.
 
 ## API
 | Route | Auth | What |
@@ -23,7 +26,7 @@ serves. It also tracks TV seasons and auto-downloads new episodes daily.
 | `GET /api/tmdb/search`, `/api/tmdb/tvInfo` | – | TMDb lookups |
 | `POST /api/downloadSub/{openSubtitles,ktuvit}` | – | stream a subtitle to the browser |
 | `POST /api/dropzone/subtitle/{openSubtitles,ktuvit}` | – | write `.srt` into the dropzone |
-| `GET /api/dropzone/torrents`, `DELETE /api/dropzone/torrent/:hash`, `POST /api/dropzone/torrent` | – | qBittorrent list / delete / add (+ subs) |
+| `GET /api/dropzone/torrents`, `DELETE /api/dropzone/torrent/:hash`, `POST /api/dropzone/torrent`, `POST /api/dropzone/torrent/:hash/{pause,resume}` | – | qBittorrent list / delete / add (+ subs) / pause-resume |
 | `GET /api/shows`, `/api/shows/:tmdbId`, `/:tmdbId/status` | – | tracked shows |
 | `POST/PUT/DELETE /api/shows…`, `POST /api/shows/check-all` | ✔ | manage tracked shows, trigger the checker |
 | `GET /api/recommendations` | – | stored list of recommended movies (minus dismissed) |

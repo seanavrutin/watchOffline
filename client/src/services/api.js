@@ -205,3 +205,11 @@ export const dismissRecommendation = async (tmdbId, title) => {
   const res = await axios.post(`${API_BASE_URL}/recommendations/${tmdbId}/dismiss`, { title }, { headers });
   return res.data;
 };
+
+export const setDropzoneTorrentPaused = async (hash, paused) => {
+  const res = await fetch(`${API_BASE_URL}/dropzone/torrent/${hash}/${paused ? 'pause' : 'resume'}`, {
+    method: 'POST',
+  });
+  if (!res.ok) throw new Error(`Failed to ${paused ? 'pause' : 'resume'} torrent`);
+  return res.json();
+};

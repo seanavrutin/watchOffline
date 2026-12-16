@@ -3,6 +3,8 @@ import {
   Card, CardActionArea, Box, Typography, Chip, IconButton,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
+import SdStorageIcon from '@mui/icons-material/SdStorage';
+import DownloadingIcon from '@mui/icons-material/Downloading';
 
 const statusColors = {
   'Returning Series': '#00897b',
@@ -11,7 +13,53 @@ const statusColors = {
   'In Production': '#f57c00',
 };
 
-function ShowCard({ show, onClick, onDelete, canDelete }) {
+function seasonList(numbers) {
+  const sorted = [...numbers].sort((a, b) => a - b);
+  return `${sorted.length > 1 ? 'Seasons' : 'Season'} ${sorted.join(', ')}`;
+}
+
+// What qBittorrent has for this show. `library` is undefined while unknown,
+// null when nothing of the show is there.
+function LibraryLine({ library }) {
+  if (library === undefined) return null;
+  if (library === null) {
+    return (
+      <Typography variant="caption" color="text.disabled" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <SdStorageIcon sx={{ fontSize: 14 }} /> Nothing downloaded
+      </Typography>
+    );
+  }
+
+  const parts = [];
+  if (library.packs.size > 0) parts.push(seasonList(library.packs));
+  if (library.episodes.size > 0) parts.push(`${library.episodes.size} episode${library.episodes.size > 1 ? 's' : ''}`);
+  // A whole-season latest is already named in the season list.
+  if (library.latest && !library.latest.startsWith('Season')) parts.push(`latest ${library.latest}`);
+  const dl = library.downloading;
+  const avg = dl.length ? dl.reduce((s, d) => s + d.progress, 0) / dl.length : 0;
+
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+      {(library.packs.size > 0 || library.episodes.size > 0) && (
+        <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#2e7d32', fontWeight: 500 }}>
+          <SdStorageIcon sx={{ fontSize: 14 }} /> {parts.join(' · ')}
+        </Typography>
+      )}
+      {dl.length > 0 && (
+        <Chip
+          icon={<DownloadingIcon sx={{ fontSize: '14px !important', color: '#1e88e5 !important' }} />}
+          label={dl.length === 1
+            ? `${dl[0].label} ${Math.floor(dl[0].progress * 100)}%`
+            : `${dl.length} downloading · ${Math.floor(avg * 100)}%`}
+          size="small"
+          sx={{ height: 20, fontSize: '0.65rem', fontWeight: 600, color: '#1e88e5', backgroundColor: 'rgba(30,136,229,0.1)' }}
+        />
+      )}
+    </Box>
+  );
+}
+
+function ShowCard({ show, library, onClick, onDelete, canDelete }) {
   return (
     <Card
       elevation={1}
@@ -90,6 +138,7 @@ function ShowCard({ show, onClick, onDelete, canDelete }) {
               </Typography>
             )}
           </Box>
+          <LibraryLine library={library} />
         </Box>
       </CardActionArea>
 
