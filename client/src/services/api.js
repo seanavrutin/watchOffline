@@ -213,3 +213,9 @@ export const setDropzoneTorrentPaused = async (hash, paused) => {
   if (!res.ok) throw new Error(`Failed to ${paused ? 'pause' : 'resume'} torrent`);
   return res.json();
 };
+
+export const getDropzoneDisk = async () => {
+  const res = await fetch(`${API_BASE_URL}/dropzone/disk`);
+  if (!res.ok) throw new Error('Failed to get disk space');
+  return res.json();
+};

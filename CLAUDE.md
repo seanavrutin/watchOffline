@@ -26,7 +26,7 @@ serves. It also tracks TV seasons and auto-downloads new episodes daily.
 | `GET /api/tmdb/search`, `/api/tmdb/tvInfo` | – | TMDb lookups |
 | `POST /api/downloadSub/{openSubtitles,ktuvit}` | – | stream a subtitle to the browser |
 | `POST /api/dropzone/subtitle/{openSubtitles,ktuvit}` | – | write `.srt` into the dropzone |
-| `GET /api/dropzone/torrents`, `DELETE /api/dropzone/torrent/:hash`, `POST /api/dropzone/torrent`, `POST /api/dropzone/torrent/:hash/{pause,resume}` | – | qBittorrent list / delete / add (+ subs) / pause-resume |
+| `GET /api/dropzone/torrents`, `DELETE /api/dropzone/torrent/:hash`, `POST /api/dropzone/torrent`, `POST /api/dropzone/torrent/:hash/{pause,resume}`, `GET /api/dropzone/disk` | – | qBittorrent list / delete / add (+ subs) / pause-resume; free/total bytes of the media disk |
 | `GET /api/shows`, `/api/shows/:tmdbId`, `/:tmdbId/status` | – | tracked shows |
 | `POST/PUT/DELETE /api/shows…`, `POST /api/shows/check-all` | ✔ | manage tracked shows, trigger the checker |
 | `GET /api/recommendations` | – | stored list of recommended movies (minus dismissed) |

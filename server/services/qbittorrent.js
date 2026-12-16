@@ -89,6 +89,13 @@ async function setPaused(cookie, hash, paused) {
   }
 }
 
+// Free bytes on qBittorrent's default save path (what its WebUI footer shows).
+async function getFreeSpace(cookie) {
+  const { url } = getConfig();
+  const res = await axios.get(`${url}/api/v2/sync/maindata?rid=0`, { headers: { 'Cookie': cookie } });
+  return res.data?.server_state?.free_space_on_disk ?? null;
+}
+
 async function waitForFiles(cookie, hash, maxAttempts = 15, intervalMs = 2000) {
   for (let i = 0; i < maxAttempts; i++) {
     try {
@@ -132,6 +139,7 @@ module.exports = {
   getTorrents,
   deleteTorrent,
   setPaused,
+  getFreeSpace,
   waitForFiles,
   findVideoFile,
   parseEpisodeFromName,
